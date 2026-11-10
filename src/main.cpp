@@ -1,10 +1,10 @@
-#include <SoapySDR/Device.h>  // Инициализация устройства
-#include <SoapySDR/Formats.h>  // Типы данных, используемых для записи сэмплов
+#include <SoapySDR/Device.h>  
+#include <SoapySDR/Formats.h>  
 #include <complex.h>
 #include <stdint.h>
-#include <stdio.h>   //printf
-#include <stdlib.h>  //free
-#include <string.h>  //strcmp
+#include <stdio.h>   
+#include <stdlib.h>  
+#include <string.h>  
 
 int freq1=800e6;
 int freq2=850e6;

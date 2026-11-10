@@ -1,16 +1,17 @@
 cmake_minimum_required(VERSION 3.16)
+project(PlutoSDR C CXX)
 
-project(main CXX)
+set(CMAKE_BUILD_TYPE Debug)
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_BUILD_TYPE Release)
+# Ищем библиотеку SoapySDR
+find_package(SoapySDR REQUIRED)
 
-# Пути к заголовкам и библиотекам SoapySDR
-include_directories(/usr/local/include)
-link_directories(/usr/local/lib)
+set(MAIN_SOURCE_FILES
+    main.cpp
+)
 
-add_executable(main main.cpp)
+# Добавляем исполняемый файл
+add_executable(main ${MAIN_SOURCE_FILES})
 
-# Линковка с библиотекой SoapySDR (в C++ math library линкуется автоматически)
-target_link_libraries(main PRIVATE SoapySDR)
+# Линкуем библиотеки к исполняемому файлу
+target_link_libraries(main ${SoapySDR_LIBRARIES})
