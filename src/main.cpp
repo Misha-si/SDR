@@ -1,10 +1,18 @@
 #include <SoapySDR/Device.h>  
 #include <SoapySDR/Formats.h>  
 #include <complex.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>   
 #include <stdlib.h>  
 #include <string.h>  
+#include <vector>
+
+static volatile sig_atomic_t keep_running = 1;
+
+static void handle_sigint(int) {
+  keep_running = 0;
+}
 
 int freq1=800e6;
 int freq2=850e6;
@@ -23,7 +31,13 @@ SoapySDRDevice *make_device(const char *uri) {
 
 
 int run(const char *uri, bool is_tx) {
+  signal(SIGINT, handle_sigint);
+
   SoapySDRDevice *sdr = make_device(uri);
+  if (!sdr) {
+    fprintf(stderr, "Ошибка инициализации устройства: %s\n", uri);
+    return 1;
+  }
 
   int sample_rate = 2e6;
   int rx_freq = freq1;
@@ -54,30 +68,39 @@ int run(const char *uri, bool is_tx) {
 
   size_t rx_mtu = SoapySDRDevice_getStreamMTU(sdr, rxStream);
   size_t tx_mtu = SoapySDRDevice_getStreamMTU(sdr, txStream);
-  int16_t rx_buffer[2 * rx_mtu];
-  int16_t tx_buff[2 * tx_mtu];
+  std::vector<int16_t> rx_buffer(2 * rx_mtu);
+  std::vector<int16_t> tx_buff(2 * tx_mtu, 0);
 
   const long timeoutUs = 400000;
   long long last_time = 0;
-  FILE *file = fopen(filename, "w");
+  FILE *file = fopen(filename, "wb");
+  if (!file) {
+    perror("Ошибка открытия файла для записи");
+    SoapySDRDevice_deactivateStream(sdr, rxStream, 0, 0);
+    SoapySDRDevice_deactivateStream(sdr, txStream, 0, 0);
+    SoapySDRDevice_closeStream(sdr, rxStream);
+    SoapySDRDevice_closeStream(sdr, txStream);
+    SoapySDRDevice_unmake(sdr);
+    return 1;
+  }
   size_t buffers_read = 0;
 
-  for (int i = 2; i < 2 * tx_mtu; i+=2)
+  for (size_t i = 2; i < 2 * tx_mtu; i += 2)
   {
     // ЗДЕСЬ БУДУТ ВАШИ СЭМПЛЫ
     tx_buff[i] = 1500 << 4;   // I
     tx_buff[i+1] = 1500 << 4; // Q
   }
 
-  void *rx_buffs[] = {rx_buffer};
-  while (1) {
-    int flags;
+  void *rx_buffs[] = {rx_buffer.data()};
+  while (keep_running) {
+    int flags = 0;
     long long timeNs = last_time;
     int sr = SoapySDRDevice_readStream(sdr, rxStream, rx_buffs, rx_mtu, &flags, &timeNs, timeoutUs);
 
     // Смотрим на количество считаных сэмплов, времени прихода и разницы во
     // времени с чтением прошлого буфера
-    printf("Buffer: %lu - Samples: %i, Flags: %i, Time: %lli, TimeDiff: %lli\n",
+    printf("Buffer: %zu - Samples: %i, Flags: %i, Time: %lli, TimeDiff: %lli\n",
            buffers_read, sr, flags, timeNs, timeNs - last_time);
     last_time = timeNs;
 
@@ -107,9 +130,9 @@ int run(const char *uri, bool is_tx) {
     
 
     // Здесь отправляем наш tx_buff массив
-    void *tx_buffs[] = {tx_buff};
+    void *tx_buffs[] = {tx_buff.data()};
     if( (buffers_read % 2 == 0) ){
-        printf("buffers_read: %d\n", buffers_read);
+        printf("buffers_read: %zu\n", buffers_read);
         flags = SOAPY_SDR_HAS_TIME;
         int st = SoapySDRDevice_writeStream(sdr, txStream, (const void * const*)tx_buffs, tx_mtu, &flags, tx_time, timeoutUs);
         if ((size_t)st != tx_mtu)
@@ -118,7 +141,9 @@ int run(const char *uri, bool is_tx) {
         }
     }
 
-    fwrite(rx_buffer, 2* rx_mtu * sizeof(int16_t), 1, file);
+    if (sr > 0) {
+        fwrite(rx_buffer.data(), 2 * (size_t)sr * sizeof(int16_t), 1, file);
+    }
     buffers_read++;
   }
 
@@ -128,6 +153,7 @@ int run(const char *uri, bool is_tx) {
   SoapySDRDevice_closeStream(sdr, rxStream);
   SoapySDRDevice_closeStream(sdr, txStream);
   SoapySDRDevice_unmake(sdr);
+  return 0;
 }
 
 int main(int argc, char *argv[]) {
