@@ -7,14 +7,26 @@
 
 ```text
 .
+├── include/
+│   ├── config.h
+│   ├── sdr.h
+│   ├── modulate.h
+│   ├── demodulate.h
+│   ├── gui.h
+│   └── worker.h
 ├── src/
-│   ├── main.cpp        
-│   ├── gr.py           
-│   └── CMakeLists.txt  
+│   ├── main.cpp
+│   ├── worker.cpp
+│   ├── sdr.cpp
+│   ├── modulate.cpp
+│   ├── demodulate.cpp
+│   ├── gui.cpp
+│   ├── gr.py
+│   └── CMakeLists.txt
 ├── docs/
-│   └── report1.md     
-├── thirdparty/        
-└── bits.txt        
+│   └── report1.md
+├── thirdparty/
+└── bits.txt
 ```
 
 
