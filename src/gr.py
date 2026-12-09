@@ -9,14 +9,16 @@ imag = raw[1::2].astype(np.float64)
 # Огибающая (модуль |IQ|)
 iq_mag = np.sqrt(real**2 + imag**2)
 
-# Окно отображения на 6 буферов (11520 сэмплов)
-offset = 1920 * 10
-length = 1920 * 6
+# Окно отображения на 6 буферов (11520 сэмплов) вокруг самого сильного импульса
+length = min(1920 * 6, len(iq_mag))
+start_search = min(1920 * 5, max(0, len(iq_mag) - length))
+peak = start_search + int(np.argmax(iq_mag[start_search:])) if len(iq_mag) > 0 else 0
+offset = max(0, min(peak - 1920, len(iq_mag) - length))
 
-x = np.arange(length)
 r_slice = real[offset : offset + length]
 i_slice = imag[offset : offset + length]
 mag_slice = iq_mag[offset : offset + length]
+x = np.arange(len(r_slice))
 
 # Построение на одной координатной плоскости
 plt.figure(figsize=(14, 7))
